@@ -51,11 +51,11 @@ public class IntercalarFitas {
             List<Boolean> fimDaFita = new ArrayList<>();
             List<Boolean> fimDaSequencia = new ArrayList<>();
 
-            '''for (BufferedReader leitor : leitores) {
-                atual.add(null);
-                fimDaFita.add(false);
-                fimDaSequencia.add(false);
-            }'''
+            //for (BufferedReader leitor : leitores) {
+            //    atual.add(null);
+            //    fimDaFita.add(false);
+            //    fimDaSequencia.add(false);
+            //}
 
             int saidaAtual = 0;
             boolean existeSequencia = true;
