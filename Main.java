@@ -1,48 +1,35 @@
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.List;
 
-public class main {
-    //queria fazer em BIRL ou brainf*ck mas como não pode vai em Java mesmo ;-;
+public class Main {
 
-    public static void Main(String[] args) {
-        if (args.length < 2) {
+    public static void main(String[] args) {
+        if (args.length < 3) {
             System.err.println(
-                    "Uso: java Main <arquivo-entrada> <arquivo-saida> "
-                            + "[tamanho-bloco] [quantidade-fitas]");
+                    "Uso: java Main <arquivo-saida> <tamanho-bloco> "
+                            + "<entrada1> [entrada2 ...]");
             System.exit(1);
         }
 
-        Path entrada = Paths.get(args[0]);
-        Path saida = Paths.get(args[1]);
-
-        int tamanhoBloco = 1000;
-        int quantidadeFitas = 4;
-
         try {
-            if (args.length >= 3) {
-                tamanhoBloco = Integer.parseInt(args[2]);
+            Path saida = Paths.get(args[0]);
+            int tamanhoBloco = Integer.parseInt(args[1]);
+
+            List<Path> entradas = new ArrayList<>();
+            for (int i = 2; i < args.length; i++) {
+                entradas.add(Paths.get(args[i]));
             }
 
-            if (args.length >= 4) {
-                quantidadeFitas = Integer.parseInt(args[3]);
-            }
+            OrdenarArquivo ordenar =
+                    new OrdenarArquivo(4, tamanhoBloco);
 
-            OrdenarArquivo ordenarArquivo =
-                    new OrdenarArquivo(
-                            quantidadeFitas,
-                            tamanhoBloco);
-
-            ordenarArquivo.ordenar(entrada, saida);
+            ordenar.ordenar(entradas, saida);
 
             System.out.println(
                     "Arquivo ordenado com sucesso: " + saida);
 
-        } catch (NumberFormatException erro) {
-            System.err.println(
-                    "Quantidade de fitas e tamanho do bloco "
-                            + "devem ser números inteiros.");
-        } catch (IllegalArgumentException erro) {
-            System.err.println("Erro: " + erro.getMessage());
         } catch (Exception erro) {
             System.err.println(
                     "Erro durante a ordenação: " + erro.getMessage());

@@ -1,0 +1,18 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "java",
+      "name": "Ordenar URLs",
+      "request": "launch",
+      "mainClass": "Main",
+      "args": [
+        "resultado.txt",
+        "10",
+        "fita-1.txt",
+        "fita-2.txt",
+        "fita-3.txt"
+      ]
+    }
+  ]
+}

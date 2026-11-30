@@ -10,13 +10,16 @@ import java.util.List;
 public class GerarFitasOrdenadas {
 
     private final GerenciarArquivos arquivos = new GerenciarArquivos();
-    private final int quantidadeFitasEntrada;
+    private final int quantidadeFitas;
     private final int tamanhoBloco;
 
-    public GerarFitasOrdenadas(int quantidadeFitasEntrada, int tamanhoBloco) {
-        if (quantidadeFitasEntrada < 2) {
+    public GerarFitasOrdenadas(
+            int quantidadeFitas,
+            int tamanhoBloco) {
+
+        if (quantidadeFitas < 2) {
             throw new IllegalArgumentException(
-                    "É necessário utilizar pelo menos duas fitas de entrada.");
+                    "É necessário utilizar pelo menos duas fitas.");
         }
 
         if (tamanhoBloco < 1) {
@@ -24,23 +27,29 @@ public class GerarFitasOrdenadas {
                     "O tamanho do bloco deve ser maior que zero.");
         }
 
-        this.quantidadeFitasEntrada = quantidadeFitasEntrada;
+        this.quantidadeFitas = quantidadeFitas;
         this.tamanhoBloco = tamanhoBloco;
     }
 
-    public List<Path> gerar(Path arquivoEntrada, Path diretorioTemporario)
+    public List<Path> gerar(
+            Path arquivoEntrada,
+            Path diretorioTemporario)
             throws IOException, NumberFormatException {
 
         Files.createDirectories(diretorioTemporario);
 
         List<Path> fitas = new ArrayList<>();
-        for (int i = 0; i < quantidadeFitasEntrada; i++) {
-            Path fita = diretorioTemporario.resolve("fita-entrada-" + i + ".txt");
+
+        for (int i = 0; i < quantidadeFitas; i++) {
+            Path fita =
+                    diretorioTemporario.resolve("fita-entrada-" + i + ".txt");
+
             arquivos.apagar(fita);
             fitas.add(fita);
         }
 
         List<BufferedWriter> escritores = new ArrayList<>();
+
         try {
             for (Path fita : fitas) {
                 escritores.add(arquivos.abrirEscrita(fita));
@@ -52,7 +61,8 @@ public class GerarFitasOrdenadas {
                 int fitaAtual = 0;
 
                 while (true) {
-                    List<Integer> bloco = new ArrayList<>(tamanhoBloco);
+                    List<Integer> bloco =
+                            new ArrayList<>(tamanhoBloco);
 
                     for (int i = 0; i < tamanhoBloco; i++) {
                         String registro = arquivos.lerRegistro(leitor);
@@ -61,8 +71,7 @@ public class GerarFitasOrdenadas {
                             break;
                         }
 
-                        bloco.add(Integer.parseInt(
-                                registro.trim()));
+                        bloco.add(Integer.parseInt(registro));
                     }
 
                     if (bloco.isEmpty()) {
@@ -71,16 +80,19 @@ public class GerarFitasOrdenadas {
 
                     Collections.sort(bloco);
 
-                    BufferedWriter escritor = escritores.get(fitaAtual);
+                    BufferedWriter escritor =
+                            escritores.get(fitaAtual);
 
                     for (Integer numero : bloco) {
                         arquivos.escreverRegistro(escritor, numero);
                     }
 
                     escritor.newLine();
-                    fitaAtual = (fitaAtual + 1) % quantidadeFitasEntrada;
+                    fitaAtual =
+                            (fitaAtual + 1) % quantidadeFitas;
                 }
             }
+
         } finally {
             for (BufferedWriter escritor : escritores) {
                 escritor.close();

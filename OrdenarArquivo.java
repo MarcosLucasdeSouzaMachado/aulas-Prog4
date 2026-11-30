@@ -1,25 +1,47 @@
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.PriorityQueue;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 public class OrdenarArquivo {
 
-    private final int quantidadeFitas;
-    private final int tamanhoBloco;
+    private static class Registro {
+        final String linha;
+        final int chave;
 
-    public OrdenarArquivo() {
-        this(4, 1000);
+        Registro(String linha, int chave) {
+            this.linha = linha;
+            this.chave = chave;
+        }
     }
+
+    private static class Cabeca {
+        final Registro registro;
+        final int indiceLeitor;
+
+        Cabeca(Registro registro, int indiceLeitor) {
+            this.registro = registro;
+            this.indiceLeitor = indiceLeitor;
+        }
+    }
+
+    private final int tamanhoBloco;
+    private final int quantidadeFitas;
 
     public OrdenarArquivo(int quantidadeFitas, int tamanhoBloco) {
         if (quantidadeFitas < 2) {
             throw new IllegalArgumentException(
                     "São necessárias pelo menos duas fitas.");
         }
-
         if (tamanhoBloco < 1) {
             throw new IllegalArgumentException(
                     "O tamanho do bloco deve ser maior que zero.");
@@ -29,124 +51,229 @@ public class OrdenarArquivo {
         this.tamanhoBloco = tamanhoBloco;
     }
 
-    public void ordenar(Path arquivoEntrada, Path arquivoSaida)
-            throws IOException, NumberFormatException {
-
-        if (!Files.isRegularFile(arquivoEntrada)) {
-            throw new IOException(
-                    "Arquivo de entrada não encontrado: " + arquivoEntrada);
+    public void ordenar(List<Path> entradas, Path saida) throws IOException {
+        if (entradas == null || entradas.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Informe pelo menos um arquivo de entrada.");
         }
 
-        Path diretorioTemporario =
-                arquivoSaida.toAbsolutePath().getParent();
-
-        if (diretorioTemporario == null) {
-            diretorioTemporario = Paths.get(".");
+        for (Path entrada : entradas) {
+            if (!Files.isRegularFile(entrada)) {
+                throw new IOException(
+                        "Arquivo de entrada não encontrado: " + entrada);
+            }
         }
 
-        diretorioTemporario =
-                diretorioTemporario.resolve("ordenacao-temporaria");
+        Path saidaAbsoluta = saida.toAbsolutePath();
+        Path diretorio = saidaAbsoluta.getParent();
+        Files.createDirectories(diretorio);
 
-        Files.createDirectories(diretorioTemporario);
-
-        GerarFitasOrdenadas gerador =
-                new GerarFitasOrdenadas(
-                        quantidadeFitas,
-                        tamanhoBloco);
-
-        IntercalarFitas intercalador = new IntercalarFitas();
-        GerenciarArquivos arquivos = new GerenciarArquivos();
-
-        List<Path> fitasA = gerador.gerar(
-                arquivoEntrada,
-                diretorioTemporario.resolve("passo"));
+        Path temporario = Files.createTempDirectory(
+                diretorio, "ordenacao-temporaria-");
 
         try {
-            boolean podeContinuar = true;
+            List<Path> corridas = gerarCorridas(entradas, temporario);
 
-            while (podeContinuar) {
-                List<Path> fitasB = new ArrayList<>();
+            if (corridas.isEmpty()) {
+                Files.write(saidaAbsoluta, new byte[0]);
+                return;
+            }
 
-                for (int i = 0; i < quantidadeFitas; i++) {
-                    fitasB.add(diretorioTemporario.resolve(
-                            "saida-" + i + ".txt"));
-                }
+            int passo = 0;
 
-                for (Path fita : fitasB) {
-                    arquivos.apagar(fita);
-                }
+            while (corridas.size() > 1) {
+                List<Path> proximas = new ArrayList<>();
 
-                intercalador.intercalar(fitasA, fitasB);
+                for (int inicio = 0; inicio < corridas.size();
+                     inicio += quantidadeFitas) {
 
-                podeContinuar = false;
+                    int fim = Math.min(
+                            inicio + quantidadeFitas,
+                            corridas.size());
 
-                int fitasComDados = 0;
-                for (Path fita : fitasB) {
-                    if (Files.size(fita) > 0) {
-                        fitasComDados++;
+                    List<Path> grupo =
+                            new ArrayList<>(corridas.subList(inicio, fim));
+
+                    if (grupo.size() == 1) {
+                        proximas.add(grupo.get(0));
+                    } else {
+                        Path corridaSaida = temporario.resolve(
+                                "passo-" + passo + "-corrida-"
+                                        + proximas.size() + ".txt");
+
+                        intercalar(grupo, corridaSaida);
+                        proximas.add(corridaSaida);
                     }
                 }
 
-                if (fitasComDados > 1) {
-                    podeContinuar = true;
-                }
-
-                for (Path fita : fitasA) {
-                    arquivos.apagar(fita);
-                }
-
-                fitasA = fitasB;
+                corridas = proximas;
+                passo++;
             }
-
-            Path fitaOrdenada = null;
-
-            for (Path fita : fitasA) {
-                if (Files.size(fita) > 0) {
-                    if (fitaOrdenada == null) {
-                        fitaOrdenada = fita;
-                    }
-                }
-            }
-
-            if (fitaOrdenada == null) {
-                fitaOrdenada = fitasA.get(0);
-            }
-
-            Files.deleteIfExists(arquivoSaida);
 
             Files.move(
-                    fitaOrdenada,
-                    arquivoSaida,
-                    java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                    corridas.get(0),
+                    saidaAbsoluta,
+                    StandardCopyOption.REPLACE_EXISTING);
 
-            for (Path fita : fitasA) {
-                if (!fita.equals(fitaOrdenada)) {
-                    arquivos.apagar(fita);
-                }
-            }
         } finally {
-            apagarArquivosTemporarios(diretorioTemporario);
+            apagarDiretorio(temporario);
         }
     }
 
-    private void apagarArquivosTemporarios(Path diretorio)
+    private List<Path> gerarCorridas(
+            List<Path> entradas,
+            Path temporario) throws IOException {
+
+        List<Path> corridas = new ArrayList<>();
+        List<Registro> bloco = new ArrayList<>(tamanhoBloco);
+
+        for (Path entrada : entradas) {
+            try (BufferedReader leitor = Files.newBufferedReader(
+                    entrada, StandardCharsets.UTF_8)) {
+
+                String linha;
+
+                while ((linha = leitor.readLine()) != null) {
+                    if (linha.trim().isEmpty()) {
+                        continue;
+                    }
+
+                    bloco.add(parseRegistro(linha));
+
+                    if (bloco.size() == tamanhoBloco) {
+                        corridas.add(escreverCorrida(bloco, temporario,
+                                corridas.size()));
+                        bloco.clear();
+                    }
+                }
+            }
+        }
+
+        if (!bloco.isEmpty()) {
+            corridas.add(escreverCorrida(
+                    bloco, temporario, corridas.size()));
+        }
+
+        return corridas;
+    }
+
+    private Path escreverCorrida(
+            List<Registro> bloco,
+            Path temporario,
+            int numeroCorrida) throws IOException {
+
+        bloco.sort(Comparator.comparingInt(registro -> registro.chave));
+
+        Path arquivo = temporario.resolve(
+                "corrida-" + numeroCorrida + ".txt");
+
+        try (BufferedWriter escritor = Files.newBufferedWriter(
+                arquivo, StandardCharsets.UTF_8)) {
+            for (Registro registro : bloco) {
+                escritor.write(registro.linha);
+                escritor.newLine();
+            }
+        }
+
+        return arquivo;
+    }
+
+    private void intercalar(List<Path> entradas, Path saida)
             throws IOException {
 
+        List<BufferedReader> leitores = new ArrayList<>();
+
+        PriorityQueue<Cabeca> fila = new PriorityQueue<>(
+                Comparator
+                        .comparingInt((Cabeca c) -> c.registro.chave)
+                        .thenComparingInt(c -> c.indiceLeitor));
+
+        try {
+            for (int i = 0; i < entradas.size(); i++) {
+                BufferedReader leitor = Files.newBufferedReader(
+                        entradas.get(i), StandardCharsets.UTF_8);
+                leitores.add(leitor);
+
+                Registro primeiro = lerRegistro(leitor);
+                if (primeiro != null) {
+                    fila.add(new Cabeca(primeiro, i));
+                }
+            }
+
+            try (BufferedWriter escritor = Files.newBufferedWriter(
+                    saida, StandardCharsets.UTF_8)) {
+
+                while (!fila.isEmpty()) {
+                    Cabeca menor = fila.remove();
+
+                    escritor.write(menor.registro.linha);
+                    escritor.newLine();
+
+                    Registro proximo =
+                            lerRegistro(leitores.get(menor.indiceLeitor));
+
+                    if (proximo != null) {
+                        fila.add(new Cabeca(proximo, menor.indiceLeitor));
+                    }
+                }
+            }
+        } finally {
+            for (BufferedReader leitor : leitores) {
+                leitor.close();
+            }
+        }
+    }
+
+    private Registro lerRegistro(BufferedReader leitor)
+            throws IOException {
+
+        String linha;
+
+        while ((linha = leitor.readLine()) != null) {
+            if (!linha.trim().isEmpty()) {
+                return parseRegistro(linha);
+            }
+        }
+
+        return null;
+    }
+
+    private Registro parseRegistro(String linha) throws IOException {
+        String texto = linha.trim();
+
+        int separador = texto.lastIndexOf(' ');
+        if (separador < 0 || separador == texto.length() - 1) {
+            throw new IOException(
+                    "Registro inválido; esperava-se uma URL seguida "
+                            + "por um número: " + linha);
+        }
+
+        try {
+            int numero = Integer.parseInt(
+                    texto.substring(separador + 1).trim());
+
+            return new Registro(texto, numero);
+        } catch (NumberFormatException erro) {
+            throw new IOException(
+                    "O valor no fim do registro não é um inteiro: " + linha,
+                    erro);
+        }
+    }
+
+    private void apagarDiretorio(Path diretorio) throws IOException {
         if (!Files.exists(diretorio)) {
             return;
         }
 
-        try (java.util.stream.Stream<Path> arquivos =
-                     Files.walk(diretorio)) {
+        List<Path> caminhos;
+        try (Stream<Path> stream = Files.walk(diretorio)) {
+            caminhos = stream
+                    .sorted((a, b) -> b.compareTo(a))
+                    .collect(Collectors.toList());
+        }
 
-            arquivos.sorted((a, b) -> b.compareTo(a))
-                    .forEach(arquivo -> {
-                        try {
-                            Files.deleteIfExists(arquivo);
-                        } catch (IOException erro) {
-                            throw new RuntimeException(erro);
-                        }
-                    });
+        for (Path caminho : caminhos) {
+            Files.deleteIfExists(caminho);
         }
     }
 }

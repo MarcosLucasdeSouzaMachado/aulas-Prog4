@@ -25,15 +25,25 @@ public class GerenciarArquivos {
     public String lerRegistro(BufferedReader leitor) throws IOException {
         String linha;
 
-        do {
-            linha = leitor.readLine();
-        } while (linha != null && linha.trim().isEmpty());
+        while ((linha = leitor.readLine()) != null) {
+            linha = linha.trim();
 
-        return linha;
+            if (!linha.isEmpty()) {
+                return linha;
+            }
+        }
+
+        return null;
     }
 
     public void escreverRegistro(BufferedWriter escritor, Integer numero)
             throws IOException {
+
+        if (numero == null) {
+            throw new IllegalArgumentException(
+                    "Não é possível escrever um número nulo.");
+        }
+
         escritor.write(numero.toString());
         escritor.newLine();
     }
