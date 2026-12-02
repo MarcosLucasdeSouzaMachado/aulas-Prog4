@@ -7,11 +7,11 @@
       "request": "launch",
       "mainClass": "Main",
       "args": [
-        "resultado.txt",
+        "D:\\resultado.txt",
         "10",
-        "fita-1.txt",
-        "fita-2.txt",
-        "fita-3.txt"
+        "D:\\fita-1.txt",
+        "D:\\fita-2.txt",
+        "D:\\fita-3.txt"
       ]
     }
   ]
